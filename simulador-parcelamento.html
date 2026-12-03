@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador: À vista vs Parcelado</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #f5f7fa 0%, #e4ecf3 100%);
+    min-height: 100vh;
+    padding: 24px 16px;
+    color: #1a2332;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+    color: #0d1b2a;
+  }
+  .subtitle {
+    color: #5a6b7d;
+    margin-bottom: 24px;
+    font-size: 14px;
+  }
+  .card {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    margin-bottom: 20px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .field { display: flex; flex-direction: column; }
+  label {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: #2a3a4f;
+  }
+  .hint {
+    font-size: 11px;
+    color: #8090a3;
+    font-weight: 400;
+    margin-top: 2px;
+  }
+  input, select {
+    padding: 10px 12px;
+    border: 1px solid #d4dce5;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: border-color 0.15s;
+    background: white;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+  }
+  .juros-field { display: none; }
+  .juros-field.active { display: flex; }
+  button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 20px;
+    transition: background 0.15s;
+  }
+  button:hover { background: #1d4ed8; }
+  .verdict {
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .verdict.parcelar { background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46; }
+  .verdict.avista { background: #fef2f2; border-left: 4px solid #ef4444; color: #991b1b; }
+  .verdict.mixed { background: #fffbeb; border-left: 4px solid #f59e0b; color: #92400e; }
+  .verdict strong { font-size: 20px; display: block; margin-bottom: 4px; }
+  .chart-container {
+    position: relative;
+    height: 380px;
+    margin-top: 12px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px 12px;
+    text-align: right;
+    border-bottom: 1px solid #eef2f7;
+  }
+  th {
+    background: #f8fafc;
+    font-weight: 600;
+    color: #475569;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  th:first-child, td:first-child { text-align: center; }
+  tr.positive td { background: #f0fdf4; }
+  tr.negative td { background: #fef2f2; }
+  .premise {
+    background: #eff6ff;
+    border-left: 3px solid #3b82f6;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #1e40af;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+  .hidden { display: none; }
+  h2 { font-size: 18px; margin-bottom: 12px; color: #0d1b2a; }
+  .table-wrapper { max-height: 400px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Simulador: À vista vs Parcelado</h1>
+  <p class="subtitle">Descubra a partir de quantas parcelas vale mais a pena parcelar e investir o dinheiro do que pagar à vista com desconto.</p>
+
+  <div class="card">
+    <div class="premise">
+      <strong>Premissa do cálculo:</strong> se você optar por parcelar, o valor que pagaria à vista fica investido e você saca mensalmente o valor de cada parcela. O ganho/perda compara o saldo final do investimento contra o desconto que você abriria mão ao não pagar à vista.
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label>Valor total parcelado (R$)</label>
+        <input type="number" id="valorTotal" value="3000" step="0.01" min="0">
+        <span class="hint">Soma de todas as parcelas</span>
+      </div>
+      <div class="field">
+        <label>Valor à vista (R$)</label>
+        <input type="number" id="valorAvista" value="2700" step="0.01" min="0">
+        <span class="hint">Com desconto aplicado</span>
+      </div>
+      <div class="field">
+        <label>Rendimento bruto mensal (%)</label>
+        <input type="number" id="rendimento" value="1.0" step="0.01" min="0">
+        <span class="hint">Ex: Selic ~0,9%/mês</span>
+      </div>
+      <div class="field">
+        <label>Nº máximo de parcelas</label>
+        <input type="number" id="maxParcelas" value="12" step="1" min="2" max="48">
+        <span class="hint">Limite ofertado pela loja</span>
+      </div>
+      <div class="field">
+        <label>Tipo de parcelamento</label>
+        <select id="tipoParcelamento">
+          <option value="sem-juros">Sem juros (parcelas iguais)</option>
+          <option value="com-juros">Com juros embutidos</option>
+        </select>
+      </div>
+      <div class="field juros-field" id="jurosWrapper">
+        <label>Taxa de juros mensal do parcelamento (%)</label>
+        <input type="number" id="jurosParcela" value="2.5" step="0.01" min="0">
+        <span class="hint">Aplicada sobre o valor à vista</span>
+      </div>
+      <div class="field">
+        <label>Aplicar IR sobre rendimento?</label>
+        <select id="aplicarIR">
+          <option value="sim" selected>Sim (tabela regressiva)</option>
+          <option value="nao">Não (isento)</option>
+        </select>
+        <span class="hint">22,5% / 20% / 17,5% / 15%</span>
+      </div>
+    </div>
+
+    <button onclick="simular()">Simular</button>
+  </div>
+
+  <div id="resultados" class="hidden">
+    <div id="verdictBox" class="verdict"></div>
+
+    <div class="card">
+      <h2>Ganho/perda ao parcelar em R$ (vs pagar à vista)</h2>
+      <div class="chart-container">
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Detalhamento por número de parcelas</h2>
+      <div class="table-wrapper">
+        <table id="tabela">
+          <thead>
+            <tr>
+              <th>Parcelas</th>
+              <th>Valor da parcela</th>
+              <th>Custo total parcelado</th>
+              <th>Rend. líquido acumulado</th>
+              <th>Resultado vs à vista</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtNum = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+document.getElementById('tipoParcelamento').addEventListener('change', e => {
+  document.getElementById('jurosWrapper').classList.toggle('active', e.target.value === 'com-juros');
+});
+
+// Tabela regressiva de IR para renda fixa
+function aliquotaIR(meses) {
+  const dias = meses * 30;
+  if (dias <= 180) return 0.225;
+  if (dias <= 360) return 0.20;
+  if (dias <= 720) return 0.175;
+  return 0.15;
+}
+
+let chart = null;
+
+function simular() {
+  const valorTotal = parseFloat(document.getElementById('valorTotal').value);
+  const valorAvista = parseFloat(document.getElementById('valorAvista').value);
+  const rendMensal = parseFloat(document.getElementById('rendimento').value) / 100;
+  const maxParc = parseInt(document.getElementById('maxParcelas').value);
+  const tipo = document.getElementById('tipoParcelamento').value;
+  const jurosParc = parseFloat(document.getElementById('jurosParcela').value) / 100;
+  const usarIR = document.getElementById('aplicarIR').value === 'sim';
+
+  if (!valorTotal || !valorAvista || isNaN(rendMensal) || !maxParc) {
+    alert('Preencha todos os campos obrigatórios.');
+    return;
+  }
+
+  const resultados = [];
+
+  for (let n = 1; n <= maxParc; n++) {
+    let valorParcela;
+    let custoTotalParcelado;
+
+    if (tipo === 'sem-juros') {
+      valorParcela = valorTotal / n;
+      custoTotalParcelado = valorTotal;
+    } else {
+      // Sistema Price: parcela calculada sobre o valor à vista com juros mensais
+      if (jurosParc === 0) {
+        valorParcela = valorAvista / n;
+      } else {
+        valorParcela = valorAvista * (jurosParc * Math.pow(1 + jurosParc, n)) / (Math.pow(1 + jurosParc, n) - 1);
+      }
+      custoTotalParcelado = valorParcela * n;
+    }
+
+    // Simulação mensal do investimento
+    // Saldo inicial = valor à vista. A cada mês: rende -> paga parcela
+    let saldo = valorAvista;
+    let rendimentoBrutoAcumulado = 0;
+    const rendimentosMensais = [];
+
+    for (let mes = 1; mes <= n; mes++) {
+      const rendimentoMes = saldo * rendMensal;
+      rendimentoBrutoAcumulado += rendimentoMes;
+      rendimentosMensais.push(rendimentoMes);
+      saldo = saldo + rendimentoMes - valorParcela;
+    }
+
+    // IR sobre rendimento bruto (aproximação: aplica alíquota correspondente ao prazo total)
+    let irPago = 0;
+    if (usarIR && rendimentoBrutoAcumulado > 0) {
+      irPago = rendimentoBrutoAcumulado * aliquotaIR(n);
+    }
+    const rendimentoLiquido = rendimentoBrutoAcumulado - irPago;
+
+    // Resultado: positivo = vale a pena parcelar
+    // Saldo final ideal seria (valorAvista + rendLiquido - custoTotalParcelado)
+    // Mas como o cálculo mês a mês já desconta as parcelas do saldo (sem IR no caminho),
+    // o resultado correto é: rendimentoLiquido - (custoTotalParcelado - valorAvista)
+    const economiaAoAvista = valorTotal - valorAvista; // o que se "perde" ao parcelar (no caso sem juros)
+    const custoExtraParcelado = custoTotalParcelado - valorAvista;
+    const resultado = rendimentoLiquido - custoExtraParcelado;
+
+    resultados.push({
+      n, valorParcela, custoTotalParcelado,
+      rendimentoLiquido, resultado, irPago
+    });
+  }
+
+  renderResultados(resultados, valorAvista, valorTotal);
+}
+
+function renderResultados(resultados, valorAvista, valorTotal) {
+  document.getElementById('resultados').classList.remove('hidden');
+
+  // Análise do veredito
+  const breakEven = resultados.find(r => r.resultado >= 0);
+  const todosNegativos = resultados.every(r => r.resultado < 0);
+  const todosPositivos = resultados.every(r => r.resultado >= 0);
+
+  const verdictBox = document.getElementById('verdictBox');
+
+  if (todosNegativos) {
+    verdictBox.className = 'verdict avista';
+    verdictBox.innerHTML = `<strong>Pague à vista.</strong>Em nenhuma quantidade de parcelas (até ${resultados.length}x) o rendimento do investimento compensa abrir mão do desconto de ${fmt(valorTotal - valorAvista)}. Maior perda: ${fmt(Math.min(...resultados.map(r => r.resultado)))} em ${resultados.find(r => r.resultado === Math.min(...resultados.map(x => x.resultado))).n}x.`;
+  } else if (todosPositivos) {
+    verdictBox.className = 'verdict parcelar';
+    const melhor = resultados.reduce((a, b) => a.resultado > b.resultado ? a : b);
+    verdictBox.innerHTML = `<strong>Parcele sempre que possível.</strong>Em qualquer número de parcelas o rendimento do investimento supera o desconto à vista. Melhor cenário: parcelar em ${melhor.n}x, com ganho de ${fmt(melhor.resultado)}.`;
+  } else {
+    verdictBox.className = 'verdict mixed';
+    const melhor = resultados.reduce((a, b) => a.resultado > b.resultado ? a : b);
+    verdictBox.innerHTML = `<strong>Vale parcelar a partir de ${breakEven.n}x.</strong>A partir de ${breakEven.n} parcelas, o rendimento do investimento supera o desconto que você abriria mão. Melhor cenário: ${melhor.n}x, com ganho líquido de ${fmt(melhor.resultado)}.`;
+  }
+
+  // Gráfico
+  const ctx = document.getElementById('chart').getContext('2d');
+  if (chart) chart.destroy();
+
+  const labels = resultados.map(r => `${r.n}x`);
+  const dados = resultados.map(r => r.resultado);
+  const cores = dados.map(v => v >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)');
+  const bordas = dados.map(v => v >= 0 ? '#10b981' : '#ef4444');
+
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Resultado em R$',
+        data: dados,
+        backgroundColor: cores,
+        borderColor: bordas,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y;
+              return `${v >= 0 ? 'Ganho' : 'Perda'}: ${fmt(Math.abs(v))}`;
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          ticks: { callback: v => 'R$ ' + fmtNum(v) },
+          grid: { color: ctx => ctx.tick.value === 0 ? '#1a2332' : '#e5e7eb' }
+        }
+      }
+    }
+  });
+
+  // Tabela
+  const tbody = document.querySelector('#tabela tbody');
+  tbody.innerHTML = '';
+  resultados.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.className = r.resultado >= 0 ? 'positive' : 'negative';
+    tr.innerHTML = `
+      <td><strong>${r.n}x</strong></td>
+      <td>${fmt(r.valorParcela)}</td>
+      <td>${fmt(r.custoTotalParcelado)}</td>
+      <td>${fmt(r.rendimentoLiquido)}</td>
+      <td><strong>${r.resultado >= 0 ? '+' : ''}${fmt(r.resultado)}</strong></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Roda simulação inicial
+simular();
+</script>
+</body>
+</html>

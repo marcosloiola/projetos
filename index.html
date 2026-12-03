@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projetos Diversos</title>
+<meta name="description" content="Índice dos simuladores financeiros da pasta Projetos/Diversos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F5F1; --panel:#FFFFFF; --ink:#16181D; --muted:#5E6470; --line:#E2E0DA;
+  --accent:#1F6F54; --accent-soft:#E3F0EA;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1116; --panel:#171B22; --ink:#E9ECF1; --muted:#9AA3B2; --line:#262C37;
+    --accent:#5FD3A2; --accent-soft:#16302A;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1116; --panel:#171B22; --ink:#E9ECF1; --muted:#9AA3B2; --line:#262C37;
+  --accent:#5FD3A2; --accent-soft:#16302A;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:880px;margin:0 auto;padding:56px 16px 48px}
+.eyebrow{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:8px 0 12px;font-weight:700;letter-spacing:-.02em}
+.lede{color:var(--muted);max-width:56ch;margin:0 0 40px;font-size:17px}
+.list{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+a.item{display:grid;grid-template-columns:44px 1fr auto;gap:16px;align-items:center;padding:20px 22px;background:var(--panel);color:inherit;text-decoration:none;transition:background .15s}
+a.item:hover,a.item:focus-visible{background:var(--accent-soft);outline:none}
+.num{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--muted)}
+.title{font-size:19px;font-weight:600;margin:0 0 2px}
+.desc{color:var(--muted);font-size:15px;margin:0}
+.file{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted);margin-top:6px}
+.arrow{font-size:20px;color:var(--accent);transition:transform .15s}
+a.item:hover .arrow{transform:translateX(4px)}
+footer{margin-top:28px;font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted)}
+@media (max-width:560px){
+  a.item{grid-template-columns:1fr auto;padding:18px 16px}
+  .num{display:none}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="eyebrow">Projetos / Diversos</div>
+  <h1>Simuladores</h1>
+  <p class="lede">Ferramentas rápidas para decisões financeiras do dia a dia. Clique em um projeto para abrir.</p>
+
+  <nav class="list" aria-label="Projetos">
+    <a class="item" href="simulador-combustivel.html">
+      <span class="num">01</span>
+      <span>
+        <p class="title">Álcool ou Gasolina?</p>
+        <p class="desc">Compare os preços do posto e descubra qual combustível sai mais barato por quilômetro.</p>
+        <div class="file">simulador-combustivel.html</div>
+      </span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="item" href="simulador-emprestimo.html">
+      <span class="num">02</span>
+      <span>
+        <p class="title">Simulador de Empréstimo</p>
+        <p class="desc">Calcule parcelas, juros e prazo de um empréstimo com clareza.</p>
+        <div class="file">simulador-emprestimo.html</div>
+      </span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="item" href="simulador-juros.html">
+      <span class="num">03</span>
+      <span>
+        <p class="title">Simulador de Juros Compostos</p>
+        <p class="desc">Projete o crescimento do patrimônio com aportes ao longo de 20 anos.</p>
+        <div class="file">simulador-juros.html</div>
+      </span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="item" href="simulador-parcelamento.html">
+      <span class="num">04</span>
+      <span>
+        <p class="title">À vista vs Parcelado</p>
+        <p class="desc">Descubra a partir de quantas parcelas vale mais a pena parcelar e investir do que pagar à vista com desconto.</p>
+        <div class="file">simulador-parcelamento.html</div>
+      </span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+  </nav>
+
+  <footer>Atualizado em 03/12/2026 · 4 projetos</footer>
+</main>
+</body>
+</html>

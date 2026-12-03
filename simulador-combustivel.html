@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Álcool ou Gasolina? — Simulador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0E1116;
+    --panel:#171B22;
+    --panel-2:#1D222B;
+    --line:#262C37;
+    --line-soft:#1F252F;
+    --ink:#E8EBF0;
+    --ink-dim:#9AA3B2;
+    --ink-faint:#6B7382;
+    --gas:#F6A21E;      /* gasolina */
+    --gas-dim:#5a4218;
+    --alc:#35D399;      /* álcool */
+    --alc-dim:#194a3a;
+    --warn:#F26D6D;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #14202b 0%, transparent 55%),
+      radial-gradient(1000px 500px at 100% 0%, #1b1710 0%, transparent 50%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Space Grotesk",system-ui,sans-serif;
+    line-height:1.5;
+    min-height:100vh;
+    padding:clamp(16px,4vw,48px) clamp(14px,4vw,24px);
+  }
+  .wrap{max-width:820px;margin:0 auto}
+
+  /* header */
+  header{margin-bottom:28px}
+  .eyebrow{
+    font-family:"JetBrains Mono",monospace;
+    font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--ink-faint);display:flex;align-items:center;gap:10px;margin-bottom:14px;
+  }
+  .eyebrow::before{content:"";width:26px;height:1px;background:var(--line);display:inline-block}
+  h1{
+    font-size:clamp(30px,7vw,48px);font-weight:700;line-height:1.02;letter-spacing:-.02em;
+  }
+  h1 .g{color:var(--gas)} h1 .a{color:var(--alc)}
+  .sub{color:var(--ink-dim);margin-top:12px;max-width:52ch;font-size:15px}
+
+  /* mode toggle */
+  .modebar{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);
+    padding:6px;border-radius:999px;margin:26px 0 22px;width:max-content;max-width:100%}
+  .modebar button{
+    appearance:none;border:0;background:transparent;color:var(--ink-dim);
+    font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;
+    padding:9px 16px;border-radius:999px;transition:background .18s,color .18s;white-space:nowrap;
+  }
+  .modebar button[aria-pressed="true"]{background:var(--panel-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+  .modebar button:focus-visible{outline:2px solid var(--alc);outline-offset:2px}
+
+  /* input grid */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px 20px 22px;position:relative;overflow:hidden;
+  }
+  .card::before{content:"";position:absolute;inset:0 0 auto 0;height:3px}
+  .card.gas::before{background:linear-gradient(90deg,var(--gas),transparent)}
+  .card.alc::before{background:linear-gradient(90deg,var(--alc),transparent)}
+  .card h2{
+    font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+    display:flex;align-items:center;gap:9px;margin-bottom:18px;
+  }
+  .dot{width:9px;height:9px;border-radius:50%}
+  .gas .dot{background:var(--gas);box-shadow:0 0 12px var(--gas)}
+  .alc .dot{background:var(--alc);box-shadow:0 0 12px var(--alc)}
+
+  .field{margin-bottom:14px}
+  .field:last-child{margin-bottom:0}
+  .field label{display:block;font-size:12.5px;color:var(--ink-dim);margin-bottom:7px}
+  .field label .opt{color:var(--ink-faint);font-size:11px}
+  .inputbox{
+    display:flex;align-items:center;background:var(--bg);
+    border:1px solid var(--line);border-radius:11px;transition:border-color .15s,box-shadow .15s;
+  }
+  .inputbox:focus-within{border-color:var(--ink-dim);box-shadow:0 0 0 3px rgba(154,163,178,.12)}
+  .prefix{font-family:"JetBrains Mono",monospace;color:var(--ink-faint);
+    padding:0 4px 0 13px;font-size:15px;user-select:none}
+  .inputbox input{
+    flex:1;min-width:0;background:transparent;border:0;color:var(--ink);
+    font-family:"JetBrains Mono",monospace;font-size:19px;font-weight:500;
+    padding:13px 13px 13px 4px;width:100%;
+  }
+  .inputbox input:focus{outline:none}
+  .inputbox input::-webkit-outer-spin-button,.inputbox input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .inputbox input[type=number]{-moz-appearance:textfield}
+  .suffix{font-family:"JetBrains Mono",monospace;color:var(--ink-faint);padding:0 13px;font-size:13px;user-select:none}
+
+  /* efficiency slider (simple mode) */
+  .effrow{margin-top:18px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px 20px}
+  .effrow .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  .effrow .top span:first-child{font-size:13px;color:var(--ink-dim)}
+  .effval{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--alc);font-size:16px}
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:999px;
+    background:linear-gradient(90deg,var(--alc) 0%,var(--alc) var(--pct,50%),var(--line) var(--pct,50%),var(--line) 100%);cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+  input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+  input[type=range]:focus-visible{outline:2px solid var(--alc);outline-offset:4px}
+  .effhint{font-size:12px;color:var(--ink-faint);margin-top:10px}
+
+  /* result readout — the pump display */
+  .display{
+    margin-top:22px;border-radius:20px;padding:26px clamp(18px,4vw,30px);
+    background:
+      radial-gradient(120% 120% at 0% 0%, rgba(255,255,255,.03), transparent 60%),
+      #0A0D12;
+    border:1px solid var(--line);position:relative;overflow:hidden;
+  }
+  .display::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.14) 3px 4px);mix-blend-mode:multiply;opacity:.5}
+  .verdict-label{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.24em;
+    text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px}
+  .verdict{font-size:clamp(28px,7vw,42px);font-weight:700;letter-spacing:-.01em;line-height:1.05;position:relative}
+  .verdict.gas{color:var(--gas);text-shadow:0 0 26px rgba(246,162,30,.35)}
+  .verdict.alc{color:var(--alc);text-shadow:0 0 26px rgba(53,211,153,.35)}
+  .verdict.tie{color:var(--ink)}
+  .savings{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--ink-dim);margin-top:10px;position:relative}
+  .savings b{color:var(--ink);font-weight:700}
+
+  /* comparison bars */
+  .bars{margin-top:24px;display:flex;flex-direction:column;gap:14px;position:relative}
+  .bar-row .bhead{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:7px}
+  .bar-row .bname{color:var(--ink-dim);display:flex;align-items:center;gap:8px}
+  .bar-row .bval{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--ink)}
+  .track{height:12px;background:#12161c;border-radius:999px;overflow:hidden}
+  .fill{height:100%;border-radius:999px;width:0;transition:width .7s cubic-bezier(.22,1,.36,1)}
+  .fill.gas{background:linear-gradient(90deg,var(--gas-dim),var(--gas))}
+  .fill.alc{background:linear-gradient(90deg,var(--alc-dim),var(--alc))}
+  .metric-note{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--ink-faint);
+    text-align:right;margin-top:14px;position:relative}
+
+  /* break-even line */
+  .breakeven{margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--panel);
+    border:1px dashed var(--line);font-size:13.5px;color:var(--ink-dim);display:flex;gap:12px;align-items:flex-start}
+  .breakeven b{color:var(--ink);font-family:"JetBrains Mono",monospace}
+  .breakeven .ic{color:var(--ink-faint);flex-shrink:0;margin-top:1px}
+
+  footer{margin-top:34px;text-align:center;font-size:12px;color:var(--ink-faint);line-height:1.7}
+  footer a{color:var(--ink-dim)}
+  .err{color:var(--warn);font-family:"JetBrains Mono",monospace;font-size:13px;margin-top:8px}
+
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Simulador de combustível</div>
+    <h1><span class="a">Álcool</span> ou <span class="g">gasolina</span>?</h1>
+    <p class="sub">Digite os preços do posto e descubra qual sai mais barato. No modo preciso, informe o consumo do seu carro para o cálculo exato por quilômetro.</p>
+  </header>
+
+  <div class="modebar" role="group" aria-label="Modo de cálculo">
+    <button id="mSimple" aria-pressed="false">Modo simples</button>
+    <button id="mPrecise" aria-pressed="true">Modo preciso</button>
+  </div>
+
+  <div class="grid">
+    <div class="card gas">
+      <h2><span class="dot"></span> Gasolina</h2>
+      <div class="field">
+        <label for="gPrice">Preço por litro</label>
+        <div class="inputbox"><span class="prefix">R$</span>
+          <input id="gPrice" type="number" inputmode="decimal" step="0.01" min="0" value="6.67" placeholder="0,00"></div>
+      </div>
+      <div class="field precise-only">
+        <label for="gKm">Consumo do carro <span class="opt">(km/l)</span></label>
+        <div class="inputbox"><span class="prefix">⛽</span>
+          <input id="gKm" type="number" inputmode="decimal" step="0.1" min="0" value="9.4" placeholder="0,0">
+          <span class="suffix">km/l</span></div>
+      </div>
+    </div>
+
+    <div class="card alc">
+      <h2><span class="dot"></span> Álcool (etanol)</h2>
+      <div class="field">
+        <label for="aPrice">Preço por litro</label>
+        <div class="inputbox"><span class="prefix">R$</span>
+          <input id="aPrice" type="number" inputmode="decimal" step="0.01" min="0" value="4.17" placeholder="0,00"></div>
+      </div>
+      <div class="field precise-only">
+        <label for="aKm">Consumo do carro <span class="opt">(km/l)</span></label>
+        <div class="inputbox"><span class="prefix">⛽</span>
+          <input id="aKm" type="number" inputmode="decimal" step="0.1" min="0" value="6.5" placeholder="0,0">
+          <span class="suffix">km/l</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="effrow simple-only" hidden>
+    <div class="top">
+      <span>Rendimento do álcool vs. gasolina</span>
+      <span class="effval" id="effLabel">70%</span>
+    </div>
+    <input id="eff" type="range" min="60" max="80" step="1" value="70">
+    <p class="effhint">Regra prática: o álcool costuma render cerca de 70% do que a gasolina rende por litro. Ajuste se souber o valor do seu carro.</p>
+  </div>
+
+  <div class="display" aria-live="polite">
+    <div class="verdict-label">Compensa mais</div>
+    <div class="verdict" id="verdict">—</div>
+    <div class="savings" id="savings"></div>
+    <div class="err" id="err" hidden></div>
+
+    <div class="bars" id="bars">
+      <div class="bar-row">
+        <div class="bhead"><span class="bname"><span class="dot" style="background:var(--gas)"></span>Gasolina</span><span class="bval" id="gMetric">—</span></div>
+        <div class="track"><div class="fill gas" id="gFill"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bhead"><span class="bname"><span class="dot" style="background:var(--alc)"></span>Álcool</span><span class="bval" id="aMetric">—</span></div>
+        <div class="track"><div class="fill alc" id="aFill"></div></div>
+      </div>
+      <div class="metric-note" id="metricNote"></div>
+    </div>
+  </div>
+
+  <div class="breakeven precise-only" id="beBox">
+    <span class="ic">◆</span>
+    <span id="beText"></span>
+  </div>
+
+  <footer>
+    Cálculo estimado para orientação. O consumo real varia com trânsito, condução e manutenção.<br>
+    Simulador de combustível · uso livre
+  </footer>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var mode = "precise"; // "simple" | "precise"
+
+  var els = {
+    gPrice:$("gPrice"), aPrice:$("aPrice"), gKm:$("gKm"), aKm:$("aKm"),
+    eff:$("eff"), effLabel:$("effLabel"),
+    verdict:$("verdict"), savings:$("savings"), err:$("err"),
+    gMetric:$("gMetric"), aMetric:$("aMetric"),
+    gFill:$("gFill"), aFill:$("aFill"), metricNote:$("metricNote"),
+    beBox:$("beBox"), beText:$("beText"),
+    mSimple:$("mSimple"), mPrecise:$("mPrecise")
+  };
+
+  function num(el){ var v = parseFloat(String(el.value).replace(",", ".")); return isFinite(v) ? v : NaN; }
+  function money(v){ return "R$ " + v.toFixed(2).replace(".", ","); }
+  function pct(v){ return v.toFixed(1).replace(".", ",") + "%"; }
+
+  function setMode(m){
+    mode = m;
+    els.mSimple.setAttribute("aria-pressed", m==="simple");
+    els.mPrecise.setAttribute("aria-pressed", m==="precise");
+    document.querySelectorAll(".precise-only").forEach(function(e){ e.hidden = (m!=="precise"); });
+    document.querySelectorAll(".simple-only").forEach(function(e){ e.hidden = (m!=="simple"); });
+    calc();
+  }
+
+  function calc(){
+    var gp = num(els.gPrice), ap = num(els.aPrice);
+    els.err.hidden = true;
+
+    if(!(gp>0) || !(ap>0)){
+      els.verdict.textContent = "—";
+      els.verdict.className = "verdict";
+      els.savings.textContent = "";
+      els.gMetric.textContent = els.aMetric.textContent = "—";
+      els.gFill.style.width = els.aFill.style.width = "0";
+      els.metricNote.textContent = "";
+      if(!els.beBox.hidden) els.beText.textContent = "Informe os dois preços para ver o cálculo.";
+      return;
+    }
+
+    var gCostKm, aCostKm, note, breakeven, effUsed;
+
+    if(mode==="precise"){
+      var gk = num(els.gKm), ak = num(els.aKm);
+      if(!(gk>0) || !(ak>0)){
+        els.err.hidden = false;
+        els.err.textContent = "Informe o consumo (km/l) dos dois combustíveis ou use o modo simples.";
+        els.verdict.textContent = "—"; els.verdict.className="verdict";
+        els.savings.textContent=""; els.gMetric.textContent=els.aMetric.textContent="—";
+        els.gFill.style.width=els.aFill.style.width="0"; els.metricNote.textContent="";
+        els.beText.textContent="";
+        return;
+      }
+      gCostKm = gp/gk; aCostKm = ap/ak;
+      note = "custo por quilômetro rodado";
+      // preço do álcool que empata com a gasolina, mantendo consumos e preço da gasolina
+      breakeven = gp * (ak/gk);
+      effUsed = ak/gk;
+    } else {
+      effUsed = num(els.eff)/100;
+      // normaliza para "custo por km relativo": gasolina rende 1, álcool rende effUsed
+      gCostKm = gp/1;
+      aCostKm = ap/effUsed;
+      note = "custo relativo por km (gasolina = 1 km/l de base)";
+      breakeven = gp * effUsed;
+    }
+
+    var alcoolGanha = aCostKm < gCostKm;
+    var empate = Math.abs(aCostKm - gCostKm) < 1e-9;
+    var lo = Math.min(gCostKm, aCostKm), hi = Math.max(gCostKm, aCostKm);
+    var saving = hi>0 ? (1 - lo/hi)*100 : 0;
+
+    // verdict
+    if(empate){
+      els.verdict.textContent = "Empate técnico";
+      els.verdict.className = "verdict tie";
+      els.savings.innerHTML = "Os dois saem praticamente iguais por km.";
+    } else {
+      els.verdict.textContent = alcoolGanha ? "Álcool" : "Gasolina";
+      els.verdict.className = "verdict " + (alcoolGanha ? "alc" : "gas");
+      els.savings.innerHTML = "Economia de <b>" + pct(saving) + "</b> " +
+        "abastecendo com " + (alcoolGanha ? "álcool" : "gasolina") + ".";
+    }
+
+    // bars (menor custo = melhor; barra proporcional ao custo, cheia = pior)
+    var gPctW = (gCostKm/hi)*100, aPctW = (aCostKm/hi)*100;
+    els.gFill.style.width = gPctW.toFixed(1)+"%";
+    els.aFill.style.width = aPctW.toFixed(1)+"%";
+
+    if(mode==="precise"){
+      els.gMetric.textContent = money(gCostKm)+"/km";
+      els.aMetric.textContent = money(aCostKm)+"/km";
+    } else {
+      els.gMetric.textContent = money(gCostKm)+"/km*";
+      els.aMetric.textContent = money(aCostKm)+"/km*";
+    }
+    els.metricNote.textContent = "↑ menor barra = mais econômico · " + note;
+
+    // break-even (só modo preciso)
+    if(mode==="precise"){
+      var relComp = (effUsed*100);
+      els.beText.innerHTML =
+        "Seu carro rende <b>"+ pct(relComp) +"</b> com álcool em relação à gasolina. " +
+        "O ponto de equilíbrio é <b>"+ money(breakeven) +"</b>/L de álcool — " +
+        "abaixo disso o álcool compensa; acima, a gasolina.";
+    }
+  }
+
+  // events
+  ["gPrice","aPrice","gKm","aKm"].forEach(function(id){
+    els[id].addEventListener("input", calc);
+  });
+  els.eff.addEventListener("input", function(){
+    els.effLabel.textContent = els.eff.value + "%";
+    els.eff.style.setProperty("--pct", ((els.eff.value-60)/(80-60)*100)+"%");
+    calc();
+  });
+  els.mSimple.addEventListener("click", function(){ setMode("simple"); });
+  els.mPrecise.addEventListener("click", function(){ setMode("precise"); });
+
+  // init slider fill
+  els.eff.style.setProperty("--pct", ((els.eff.value-60)/(80-60)*100)+"%");
+  setMode("precise");
+})();
+</script>
+</body>
+</html>

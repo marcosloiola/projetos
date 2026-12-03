@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Simulador de Juros Compostos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f0a;
+    --surface: #111811;
+    --surface2: #161e16;
+    --border: #1f2e1f;
+    --accent: #4ade80;
+    --accent2: #86efac;
+    --accent-dim: #166534;
+    --text: #e8f5e8;
+    --text-muted: #6b8f6b;
+    --text-dim: #3d5c3d;
+    --gold: #fbbf24;
+    --red: #f87171;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(74,222,128,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(74,222,128,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 36px 16px 72px;
+  }
+
+  /* ─── Header ─── */
+  header { margin-bottom: 36px; }
+
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .eyebrow::before {
+    content: '';
+    display: block;
+    width: 28px;
+    height: 1px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(32px, 8vw, 60px);
+    font-weight: 900;
+    line-height: 1.0;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  h1 em { font-style: italic; color: var(--accent); }
+
+  .subtitle {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    word-break: break-word;
+  }
+
+  /* ─── Panel ─── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 24px 20px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+
+  .panel-label {
+    font-size: 9px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-label span {
+    background: var(--accent-dim);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 1px;
+  }
+
+  /* ─── Fields grid ─── */
+  .fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 20px;
+  }
+  /* Frequency row spans full width */
+  .field-full { grid-column: 1 / -1; }
+
+  /* On mobile: stack all single */
+  @media (max-width: 480px) {
+    .fields { grid-template-columns: 1fr; gap: 14px; }
+    .field-full { grid-column: 1; }
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0; /* prevent overflow */
+  }
+
+  .field label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .field-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .field-prefix {
+    position: absolute;
+    left: 12px;
+    font-size: 13px;
+    color: var(--accent);
+    pointer-events: none;
+    font-weight: 500;
+    z-index: 1;
+  }
+  .field-suffix {
+    position: absolute;
+    right: 12px;
+    font-size: 13px;
+    color: var(--accent);
+    pointer-events: none;
+    font-weight: 500;
+    z-index: 1;
+  }
+
+  input[type="number"],
+  input[type="date"] {
+    width: 100%;
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    padding: 11px 12px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* Mobile: prevent zoom on focus (font-size must be ≥16px) */
+  @media (max-width: 768px) {
+    input[type="number"],
+    input[type="date"] {
+      font-size: 16px;
+      padding: 12px 12px;
+    }
+  }
+
+  input[type="number"].has-prefix { padding-left: 30px; }
+  input[type="number"].has-suffix { padding-right: 32px; }
+
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(74,222,128,0.08);
+  }
+
+  /* Date picker icon tint */
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.6) sepia(1) hue-rotate(80deg);
+    cursor: pointer;
+    padding: 2px;
+  }
+
+  /* ─── Frequency toggle ─── */
+  .freq-group {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    width: 100%;
+  }
+  .freq-group input[type="radio"] { display: none; }
+  .freq-group label {
+    flex: 1;
+    text-align: center;
+    padding: 11px 4px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    background: var(--bg);
+    color: var(--text-muted);
+    transition: background 0.15s, color 0.15s;
+    border-right: 1px solid var(--border);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .freq-group label:last-child { border-right: none; }
+  .freq-group input[type="radio"]:checked + label {
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+  @media (max-width: 768px) {
+    .freq-group label { font-size: 11px; padding: 13px 4px; }
+  }
+
+  /* ─── Result panel ─── */
+  .result-panel {
+    background: var(--surface2);
+    border: 1px solid var(--accent-dim);
+    border-radius: 3px;
+    padding: 20px 20px;
+    margin-bottom: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .result-panel::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), transparent);
+  }
+
+  @media (max-width: 520px) {
+    .result-panel {
+      grid-template-columns: 1fr 1fr;
+      gap: 18px 12px;
+    }
+    /* Montante spans full width at bottom */
+    .result-item:last-child {
+      grid-column: 1 / -1;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+  }
+
+  .result-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .result-item .ri-label {
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .result-item .ri-value {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(16px, 4vw, 26px);
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.1;
+    transition: color 0.3s;
+    word-break: break-all;
+  }
+  .result-item .ri-value.negative { color: var(--red); }
+  .result-item .ri-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 1px;
+    word-break: break-word;
+  }
+
+  /* elapsed badge */
+  .elapsed-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(74,222,128,0.06);
+    border: 1px solid var(--accent-dim);
+    border-radius: 2px;
+    padding: 3px 8px;
+    font-size: 10px;
+    color: var(--accent2);
+    margin-top: 4px;
+    letter-spacing: 0.07em;
+    width: fit-content;
+  }
+  .elapsed-badge::before {
+    content: '';
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  /* ─── Chart panel ─── */
+  .chart-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 24px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .chart-panel::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chart-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .chart-subtitle {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    letter-spacing: 0.04em;
+  }
+
+  .legend {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .legend-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .chart-container {
+    position: relative;
+    width: 100%;
+    height: clamp(220px, 45vw, 340px);
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* Wider padding on desktop */
+  @media (min-width: 640px) {
+    .wrapper { padding: 48px 32px 80px; }
+    .panel { padding: 28px 32px; }
+    .result-panel { padding: 28px 32px; }
+    .chart-panel { padding: 28px 32px; }
+    .panel-label { margin-bottom: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="eyebrow">Calculadora Financeira</div>
+    <h1>Juros<br><em>Compostos</em></h1>
+    <p class="subtitle">// Simulação de crescimento patrimonial com projeção de 20 anos</p>
+  </header>
+
+  <!-- Input Panel -->
+  <div class="panel">
+    <div class="panel-label"><span>01</span> Parâmetros</div>
+    <div class="fields">
+
+      <div class="field">
+        <label>Valor Principal</label>
+        <div class="field-input-wrap">
+          <span class="field-prefix">R$</span>
+          <input type="number" id="principal" class="has-prefix" value="10000" min="0" step="100" inputmode="decimal">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Taxa de Juros</label>
+        <div class="field-input-wrap">
+          <input type="number" id="taxa" class="has-suffix" value="1" min="0" step="0.1" inputmode="decimal">
+          <span class="field-suffix">%</span>
+        </div>
+      </div>
+
+      <div class="field field-full">
+        <label>Frequência da Taxa</label>
+        <div class="freq-group">
+          <input type="radio" name="freq" id="f-dia" value="dia">
+          <label for="f-dia">Diária</label>
+          <input type="radio" name="freq" id="f-mes" value="mes" checked>
+          <label for="f-mes">Mensal</label>
+          <input type="radio" name="freq" id="f-ano" value="ano">
+          <label for="f-ano">Anual</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Data de Início</label>
+        <div class="field-input-wrap">
+          <input type="date" id="data-inicio">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Data de Referência</label>
+        <div class="field-input-wrap">
+          <input type="date" id="data-ref">
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Result Panel -->
+  <div class="result-panel" id="result-panel">
+    <div class="result-item">
+      <div class="ri-label">Capital Inicial</div>
+      <div class="ri-value" id="res-principal">—</div>
+      <div class="ri-sub">Valor aplicado</div>
+    </div>
+    <div class="result-item">
+      <div class="ri-label">Juros Acumulados</div>
+      <div class="ri-value" id="res-juros">—</div>
+      <div class="ri-sub">Rendimento total</div>
+      <div class="elapsed-badge" id="elapsed-badge" style="display:none">—</div>
+    </div>
+    <div class="result-item">
+      <div class="ri-label">Montante Atual</div>
+      <div class="ri-value" id="res-montante">—</div>
+      <div class="ri-sub">Em <span id="res-data-ref">—</span></div>
+    </div>
+  </div>
+
+  <!-- Chart Panel -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Projeção de 20 Anos</div>
+        <div class="chart-subtitle">Evolução a partir da data de início</div>
+      </div>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#4ade80"></div>
+          Montante
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#1f4d2e; border:1px solid #166534"></div>
+          Capital
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#fbbf24"></div>
+          Hoje
+        </div>
+      </div>
+    </div>
+    <div class="chart-container">
+      <canvas id="chart"></canvas>
+    </div>
+  </div>
+
+</div>
+<script>
+const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtShort = (v) => {
+  if (v >= 1e9) return 'R$ ' + (v/1e9).toFixed(2).replace('.',',') + ' Bi';
+  if (v >= 1e6) return 'R$ ' + (v/1e6).toFixed(2).replace('.',',') + ' Mi';
+  if (v >= 1e3) return 'R$ ' + (v/1e3).toFixed(1).replace('.',',') + ' K';
+  return fmt(v);
+};
+
+function daysBetween(a, b) {
+  return Math.round((b - a) / 86400000);
+}
+
+function getInputs() {
+  const principal = parseFloat(document.getElementById('principal').value) || 0;
+  const taxa = parseFloat(document.getElementById('taxa').value) || 0;
+  const freq = document.querySelector('input[name="freq"]:checked').value;
+  const inicio = new Date(document.getElementById('data-inicio').value + 'T00:00:00');
+  const ref = new Date(document.getElementById('data-ref').value + 'T00:00:00');
+  return { principal, taxa, freq, inicio, ref };
+}
+
+function taxaDiaria(taxa, freq) {
+  const r = taxa / 100;
+  if (freq === 'dia') return r;
+  if (freq === 'mes') return Math.pow(1 + r, 1/30) - 1;
+  if (freq === 'ano') return Math.pow(1 + r, 1/365) - 1;
+}
+
+function calcMontante(principal, taxaDia, days) {
+  if (days < 0) return principal;
+  return principal * Math.pow(1 + taxaDia, days);
+}
+
+let chart = null;
+let todayLinePlugin = null;
+
+function buildChart(principal, taxaDia, inicio, today) {
+  const ctx = document.getElementById('chart').getContext('2d');
+  const years = 20;
+  const labels = [];
+  const montanteData = [];
+  const capitalData = [];
+
+  for (let y = 0; y <= years; y++) {
+    const d = new Date(inicio);
+    d.setFullYear(d.getFullYear() + y);
+    const days = daysBetween(inicio, d);
+    labels.push(d.getFullYear().toString());
+    montanteData.push(calcMontante(principal, taxaDia, days));
+    capitalData.push(principal);
+  }
+
+  const todayDays = daysBetween(inicio, today);
+
+  // Unregister previous plugin instance to avoid duplicates
+  if (todayLinePlugin) {
+    try { Chart.unregister(todayLinePlugin); } catch(e) {}
+  }
+
+  todayLinePlugin = {
+    id: 'todayLineCustom_' + Date.now(),
+    afterDraw(ch) {
+      if (todayDays < 0 || todayDays > 365 * years) return;
+      const xScale = ch.scales.x;
+      const yScale = ch.scales.y;
+      if (!xScale || !yScale) return;
+      const totalDays = 365 * years;
+      const frac = Math.min(Math.max(todayDays / totalDays, 0), 1);
+      const xLeft = xScale.getPixelForValue(0);
+      const xRight = xScale.getPixelForValue(years);
+      const x = xLeft + (xRight - xLeft) * frac;
+      const yTop = yScale.top;
+      const yBot = yScale.bottom;
+      const c = ch.ctx;
+      c.save();
+      c.beginPath();
+      c.setLineDash([5, 4]);
+      c.strokeStyle = '#fbbf24';
+      c.lineWidth = 1.5;
+      c.globalAlpha = 0.8;
+      c.moveTo(x, yTop);
+      c.lineTo(x, yBot);
+      c.stroke();
+      c.setLineDash([]);
+      c.globalAlpha = 1;
+      const label = 'HOJE';
+      c.font = '9px DM Mono, monospace';
+      const tw = c.measureText(label).width;
+      const lx = x - tw/2 - 5;
+      const ly = yTop + 10;
+      c.fillStyle = 'rgba(251,191,36,0.12)';
+      c.strokeStyle = 'rgba(251,191,36,0.4)';
+      c.lineWidth = 0.5;
+      c.fillRect(lx, ly, tw + 10, 16);
+      c.strokeRect(lx, ly, tw + 10, 16);
+      c.fillStyle = '#fbbf24';
+      c.fillText(label, lx + 5, ly + 11);
+      c.restore();
+    }
+  };
+  Chart.register(todayLinePlugin);
+
+  if (chart) chart.destroy();
+
+  const isMobile = window.innerWidth < 480;
+
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Montante',
+          data: montanteData,
+          borderColor: '#4ade80',
+          borderWidth: 2,
+          backgroundColor: (ctx2) => {
+            const grad = ctx2.chart.ctx.createLinearGradient(0, 0, 0, 300);
+            grad.addColorStop(0, 'rgba(74,222,128,0.22)');
+            grad.addColorStop(1, 'rgba(74,222,128,0.01)');
+            return grad;
+          },
+          fill: true,
+          tension: 0.4,
+          pointRadius: isMobile ? 2 : 3,
+          pointHoverRadius: 5,
+          pointBackgroundColor: '#4ade80',
+          pointBorderColor: '#0a0f0a',
+          pointBorderWidth: 2,
+        },
+        {
+          label: 'Capital',
+          data: capitalData,
+          borderColor: '#1f4d2e',
+          borderWidth: 1.5,
+          borderDash: [6, 4],
+          backgroundColor: 'transparent',
+          fill: false,
+          tension: 0,
+          pointRadius: 0,
+          pointHoverRadius: 0,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111811',
+          borderColor: '#1f2e1f',
+          borderWidth: 1,
+          titleColor: '#6b8f6b',
+          bodyColor: '#e8f5e8',
+          titleFont: { family: 'DM Mono', size: 10 },
+          bodyFont: { family: 'DM Mono', size: isMobile ? 11 : 13 },
+          padding: isMobile ? 10 : 14,
+          callbacks: {
+            title: (items) => `Ano ${items[0].label}`,
+            label: (item) => `  ${item.dataset.label}: ${fmt(item.raw)}`,
+            afterBody: (items) => {
+              const mont = items[0].raw;
+              const juros = mont - principal;
+              const pct = principal > 0 ? ((juros / principal) * 100).toFixed(1) : '0.0';
+              return [`  Rendimento: +${pct}%`];
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(31,46,31,0.8)', drawBorder: false },
+          ticks: {
+            color: '#3d5c3d',
+            font: { family: 'DM Mono', size: isMobile ? 8 : 10 },
+            maxTicksLimit: isMobile ? 6 : 11,
+          }
+        },
+        y: {
+          grid: { color: 'rgba(31,46,31,0.5)', drawBorder: false },
+          ticks: {
+            color: '#3d5c3d',
+            font: { family: 'DM Mono', size: isMobile ? 8 : 10 },
+            callback: (v) => fmtShort(v),
+            maxTicksLimit: isMobile ? 5 : 8,
+          }
+        }
+      }
+    }
+  });
+}
+
+function update() {
+  const { principal, taxa, freq, inicio, ref } = getInputs();
+  if (!principal || !taxa || isNaN(inicio.getTime()) || isNaN(ref.getTime())) return;
+
+  document.getElementById('res-principal').textContent = fmt(principal);
+
+  if (inicio > ref) {
+    document.getElementById('res-montante').textContent = '—';
+    document.getElementById('res-juros').textContent = '—';
+    document.getElementById('elapsed-badge').style.display = 'none';
+    return;
+  }
+
+  const rd = taxaDiaria(taxa, freq);
+  const days = daysBetween(inicio, ref);
+  const montante = calcMontante(principal, rd, days);
+  const juros = montante - principal;
+
+  document.getElementById('res-juros').textContent = fmt(juros);
+  document.getElementById('res-montante').textContent = fmt(montante);
+  document.getElementById('res-data-ref').textContent =
+    ref.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+
+  const badge = document.getElementById('elapsed-badge');
+  const yrs = Math.floor(days / 365);
+  const mos = Math.floor((days % 365) / 30);
+  const ds = days % 30;
+  let elapsed = '';
+  if (yrs > 0) elapsed += `${yrs}a `;
+  if (mos > 0) elapsed += `${mos}m `;
+  elapsed += `${ds}d`;
+  badge.textContent = elapsed.trim();
+  badge.style.display = 'inline-flex';
+
+  buildChart(principal, rd, inicio, ref);
+}
+
+// Init dates
+(function() {
+  const today = new Date();
+  const todayStr = today.toISOString().split('T')[0];
+  const inicio = new Date(today);
+  inicio.setFullYear(inicio.getFullYear() - 1);
+  document.getElementById('data-inicio').value = inicio.toISOString().split('T')[0];
+  document.getElementById('data-ref').value = todayStr;
+})();
+
+['principal','taxa','data-inicio','data-ref'].forEach(id =>
+  document.getElementById(id).addEventListener('input', update)
+);
+document.querySelectorAll('input[name="freq"]').forEach(r =>
+  r.addEventListener('change', update)
+);
+
+update();
+</script>
+</body>
+</html>
